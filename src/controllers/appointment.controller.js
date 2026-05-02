@@ -58,3 +58,70 @@ exports.getMyAppointments = async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 };
+
+exports.getAllAppointments = async (req, res) => {
+  try {
+    const { date, status } = req.query;
+
+    let query = {};
+
+    if (date) {
+      const searchDate = new Date(date);
+      const nextDay = new Date(searchDate);
+      nextDay.setDate(nextDay.getDate() + 1);
+      
+      query.date = {
+        $gte: searchDate,
+        $lt: nextDay
+      };
+    }
+
+    if (status) {
+      query.status = status;
+    }
+
+    const appointments = await Appointment.find(query)
+      .populate('patientId', 'name email phone')
+      .sort({ date: 1 });
+
+    res.status(200).json({
+      success: true,
+      count: appointments.length,
+      data: appointments
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+exports.updateAppointmentStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+    const { id } = req.params;
+
+    const allowedStatuses = ['scheduled', 'confirmed', 'canceled', 'completed'];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ 
+        success: false, 
+        error: `Status inválido. Os status permitidos são: ${allowedStatuses.join(', ')}` 
+      });
+    }
+
+    const appointment = await Appointment.findByIdAndUpdate(
+      id,
+      { status },
+      { returnDocument: 'after', runValidators: true }
+    );
+
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Agendamento não encontrado' });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: appointment
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
