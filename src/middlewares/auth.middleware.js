@@ -27,3 +27,16 @@ exports.protect = async (req, res, next) => {
     return res.status(401).json({ success: false, error: 'Não autorizado a acessar esta rota' });
   }
 };
+
+// Middleware para conceder acesso a papéis específicos (RBAC)
+exports.authorize = (...roles) => {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).json({ 
+        success: false, 
+        error: `A role do usuário '${req.user.role}' não tem permissão para acessar esta rota`
+      });
+    }
+    next();
+  };
+};
